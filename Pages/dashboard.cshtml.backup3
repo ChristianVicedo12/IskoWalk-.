@@ -1,0 +1,557 @@
+@page
+@model IskoWalk.Pages.DashboardModel
+<link rel="stylesheet" href="~/css/dashboard.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+<div class="dashboard">
+
+    @* SIDEBAR *@
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="~/images/IskoWalk.png" />
+            <span>ISKOWALK</span>
+        </div>
+
+        <nav class="menu">
+            <a asp-page="/Dashboard" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/dashboard" ? "active" : "")">
+                <i class="fa-solid fa-house"></i>Dashboard
+            </a>
+
+            <a asp-page="/MyRequestsActive" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/myrequestsactive" ? "active" : "")">
+                <i class="fa-solid fa-file-lines"></i>My Requests
+            </a>
+
+            <a asp-page="/Profile" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/profile" ? "active" : "")">
+                <i class="fa-solid fa-user"></i>Profile
+            </a>
+        </nav>
+
+        <div class="user-box" id="profileBtn">
+            <img src="~/images/IskoWalk.png" />
+            <div class="user-info">
+                <strong>juan.dc</strong>
+                <span>Student</span>
+            </div>
+            <i class="fa-solid fa-chevron-down"></i>
+        </div>
+
+        <div class="dropdown" id="dropdownMenu">
+            <div class="dropdown-user">
+                <strong>juan.dc</strong>
+                <small>juan.dc@iskolarngbayan.pup.edu.ph</small>
+            </div>
+            <hr />
+            <a><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+        </div>
+    </aside>
+
+    <main class="content">
+
+        <div class="topbar">
+            <div class="directory"><b>Dashboard</b></div>
+            <a asp-page="/Create" class="btn-main"><i class="fa-solid fa-plus"></i> New Request</a>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2>Welcome, Iskolar!</h2>
+        <p class="subtitle">Find a walking companion and help keep the community safe.</p>
+
+        <section class="requests">
+
+            <div class="requests-header">
+                <h4>Available Walk Requests</h4>
+                <button class="refresh" onclick="location.reload()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+
+            @if (!Model.Requests.Any())
+            {
+                <div class="empty-state">
+                    <p class="title">No available requests right now.</p>
+                    <p class="subtitle">Why not be the first to create one? Your request will appear here for others to accept.</p>
+                    <a asp-page="/Create" class="btn-main">Create a Request</a>
+                </div>
+            }
+            else
+            {
+                <div class="cards">
+                    @foreach (var req in Model.Requests)
+                    {
+                        <div class="card">
+                            <div class="card-head">
+                                <div class="avatar"></div>
+                                <div>
+                                    <strong>@req.Name</strong>
+                                    <span>Requester</span>
+                                </div>
+                            </div>
+
+                            <div class="card-info">
+                                <p><i class="fa-solid fa-location-dot"></i> From <span>@req.From</span></p>
+                                <p><i class="fa-solid fa-flag"></i> To <span>@req.To</span></p>
+                                <p><i class="fa-solid fa-clock"></i> Time <span>@req.Time</span></p>
+                            </div>
+
+                            <div class="card-actions">
+                                <button class="view" onclick="openDetails(@req.Id, '@req.Name', '@req.From', '@req.To', '@req.Time', '@req.Date', '@req.AttireDescription', '@req.AdditionalNotes', '@req.ContactNumber')">View Details</button>
+                                <button class="accept" onclick="acceptRequest(@req.Id)"><i class="fa-solid fa-check"></i> Accept</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <div id="detailsModal" class="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2>Walk Request Details</h2>
+                        <p id="modalDate">Requested on December 31, 2025</p>
+                    </div>
+                </div>
+
+                <div class="modal-body">
+                    <div class="modal-row user-row">
+                        <div class="user-info-block">
+                            <i class="fa-solid fa-user-tag icon-circle"></i>
+                            <div class="avatar-circle"></div>
+                            <div>
+                                <strong id="modalRequesterName">Juan Dela Cruz</strong>
+                                <span>Requester</span>
+                                <small><i class="fa-solid fa-phone"></i> <span id="modalContactNumber">09999992737</span></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-row">
+                        <i class="fa-solid fa-location-dot icon-circle"></i>
+                        <div>
+                            <strong>Route</strong>
+                            <p>From: <b id="modalFrom">Main Building</b></p>
+                            <p>To: <b id="modalTo">Pureza LRT Station</b></p>
+                        </div>
+                    </div>
+
+                    <div class="modal-row grid-2">
+                        <div class="info-group">
+                            <i class="fa-regular fa-clock icon-circle"></i>
+                            <div>
+                                <strong>Date & Time</strong>
+                                <p id="modalDateTime">Wednesday, December 31 at 10:29PM</p>
+                            </div>
+                        </div>
+                        <div class="info-group">
+                            <i class="fa-solid fa-shirt icon-circle"></i>
+                            <div>
+                                <strong>Attire Description</strong>
+                                <p id="modalAttire">Wearing a white shirt</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-row">
+                        <i class="fa-solid fa-pen icon-circle"></i>
+                        <div>
+                            <strong>Additional Notes</strong>
+                            <p id="modalNotes">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeModal('detailsModal')">Close</button>
+                    <button id="modalAcceptBtn" class="btn-complete" onclick="acceptRequestFromModal()"><i class="fa-solid fa-check"></i> Accept</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="cancelModal" class="modal-overlay">
+            <div class="modal-content small-modal">
+                <button class="close-modal" onclick="closeModal('cancelModal')">&times;</button>
+                <h3 class="modal-title">Cancel Your Walk Request</h3>
+                <p class="modal-subtitle">Are you sure you want to cancel? Please provide a reason.</p>
+
+                <div class="reason-list">
+                    <label class="radio-item"><input type="radio" name="reason" checked> Change of plans</label>
+                    <label class="radio-item"><input type="radio" name="reason"> No longer needed</label>
+                    <label class="radio-item"><input type="radio" name="reason"> Found alternative companion</label>
+                    <label class="radio-item"><input type="radio" name="reason"> Safety concern</label>
+                    <label class="radio-item"><input type="radio" name="reason"> Others</label>
+                </div>
+
+                <div class="heads-up">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <div>
+                        <strong>Heads Up!</strong>
+                        <p>Cancelling will prevent you from creating or accepting new requests for 1 hour.</p>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeModal('cancelModal')">Nevermind</button>
+                    <button class="btn-cancel" onclick="confirmCancellation()">Confirm Cancellation</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const btn = document.getElementById("profileBtn");
+    const menu = document.getElementById("dropdownMenu");
+
+    btn.onclick = () => menu.classList.toggle("show");
+
+    document.addEventListener("click", e => {
+        if(!btn.contains(e.target) && !menu.contains(e.target)){
+            menu.classList.remove("show");
+        }
+    });
+
+    let currentRequestId = null;
+
+    function openDetails(id, name, from, to, time, date, attire, notes, contact) {
+        currentRequestId = id;
+        const modal = document.getElementById('detailsModal');
+        
+        document.getElementById('modalRequesterName').textContent = name;
+        document.getElementById('modalFrom').textContent = from;
+        document.getElementById('modalTo').textContent = to;
+        document.getElementById('modalDateTime').textContent = date + ' at ' + time;
+        document.getElementById('modalAttire').textContent = attire || 'No description provided';
+        document.getElementById('modalNotes').textContent = notes || 'No additional notes';
+        document.getElementById('modalContactNumber').textContent = contact || 'N/A';
+        document.getElementById('modalDate').textContent = 'Requested on ' + date;
+
+        modal.style.display = 'flex';
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+        currentRequestId = null;
+    }
+
+    async function acceptRequest(requestId) {
+        if (!confirm('Are you sure you want to accept this walk request?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('http://localhost:5000/api/walkrequests/accept', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    requestId: requestId,
+                    companionId: 'juan.dc', // TODO: Replace with actual current user ID
+                    companionName: 'Juan Dela Cruz' // TODO: Replace with actual current user name
+                })
+            });
+
+            if (response.ok) {
+                alert('✅ Walk request accepted successfully!');
+                window.location.href = '/MyRequestsAccepted';
+            } else {
+                const error = await response.json();
+                alert('❌ Failed to accept request: ' + (error.message || 'Unknown error'));
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('❌ Error connecting to server. Please try again.');
+        }
+    }
+
+    async function acceptRequestFromModal() {
+        if (currentRequestId) {
+            await acceptRequest(currentRequestId);
+            closeModal('detailsModal');
+        }
+    }
+
+    function confirmCancellation() {
+        alert("Request Cancelled. Note: You are now restricted for 1 hour.");
+        closeModal('cancelModal');
+        location.reload();
+    }
+</script>
+EOFcat > Pages/dashboard.cshtml << 'EOF'
+@page
+@model IskoWalk.Pages.DashboardModel
+<link rel="stylesheet" href="~/css/dashboard.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+<div class="dashboard">
+
+    @* SIDEBAR *@
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="~/images/IskoWalk.png" />
+            <span>ISKOWALK</span>
+        </div>
+
+        <nav class="menu">
+            <a asp-page="/Dashboard" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/dashboard" ? "active" : "")">
+                <i class="fa-solid fa-house"></i>Dashboard
+            </a>
+
+            <a asp-page="/MyRequestsActive" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/myrequestsactive" ? "active" : "")">
+                <i class="fa-solid fa-file-lines"></i>My Requests
+            </a>
+
+            <a asp-page="/Profile" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/profile" ? "active" : "")">
+                <i class="fa-solid fa-user"></i>Profile
+            </a>
+        </nav>
+
+        <div class="user-box" id="profileBtn">
+            <img src="~/images/IskoWalk.png" />
+            <div class="user-info">
+                <strong>juan.dc</strong>
+                <span>Student</span>
+            </div>
+            <i class="fa-solid fa-chevron-down"></i>
+        </div>
+
+        <div class="dropdown" id="dropdownMenu">
+            <div class="dropdown-user">
+                <strong>juan.dc</strong>
+                <small>juan.dc@iskolarngbayan.pup.edu.ph</small>
+            </div>
+            <hr />
+            <a><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+        </div>
+    </aside>
+
+    <main class="content">
+
+        <div class="topbar">
+            <div class="directory"><b>Dashboard</b></div>
+            <a asp-page="/Create" class="btn-main"><i class="fa-solid fa-plus"></i> New Request</a>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2>Welcome, Iskolar!</h2>
+        <p class="subtitle">Find a walking companion and help keep the community safe.</p>
+
+        <section class="requests">
+
+            <div class="requests-header">
+                <h4>Available Walk Requests</h4>
+                <button class="refresh" onclick="location.reload()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+
+            @if (!Model.Requests.Any())
+            {
+                <div class="empty-state">
+                    <p class="title">No available requests right now.</p>
+                    <p class="subtitle">Why not be the first to create one? Your request will appear here for others to accept.</p>
+                    <a asp-page="/Create" class="btn-main">Create a Request</a>
+                </div>
+            }
+            else
+            {
+                <div class="cards">
+                    @foreach (var req in Model.Requests)
+                    {
+                        <div class="card">
+                            <div class="card-head">
+                                <div class="avatar"></div>
+                                <div>
+                                    <strong>@req.Name</strong>
+                                    <span>Requester</span>
+                                </div>
+                            </div>
+
+                            <div class="card-info">
+                                <p><i class="fa-solid fa-location-dot"></i> From <span>@req.From</span></p>
+                                <p><i class="fa-solid fa-flag"></i> To <span>@req.To</span></p>
+                                <p><i class="fa-solid fa-clock"></i> Time <span>@req.Time</span></p>
+                            </div>
+
+                            <div class="card-actions">
+                                <button class="view" onclick="openDetails(@req.Id, '@req.Name', '@req.From', '@req.To', '@req.Time', '@req.Date', '@req.AttireDescription', '@req.AdditionalNotes', '@req.ContactNumber')">View Details</button>
+                                <button class="accept" onclick="acceptRequest(@req.Id)"><i class="fa-solid fa-check"></i> Accept</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <div id="detailsModal" class="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2>Walk Request Details</h2>
+                        <p id="modalDate">Requested on December 31, 2025</p>
+                    </div>
+                </div>
+
+                <div class="modal-body">
+                    <div class="modal-row user-row">
+                        <div class="user-info-block">
+                            <i class="fa-solid fa-user-tag icon-circle"></i>
+                            <div class="avatar-circle"></div>
+                            <div>
+                                <strong id="modalRequesterName">Juan Dela Cruz</strong>
+                                <span>Requester</span>
+                                <small><i class="fa-solid fa-phone"></i> <span id="modalContactNumber">09999992737</span></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-row">
+                        <i class="fa-solid fa-location-dot icon-circle"></i>
+                        <div>
+                            <strong>Route</strong>
+                            <p>From: <b id="modalFrom">Main Building</b></p>
+                            <p>To: <b id="modalTo">Pureza LRT Station</b></p>
+                        </div>
+                    </div>
+
+                    <div class="modal-row grid-2">
+                        <div class="info-group">
+                            <i class="fa-regular fa-clock icon-circle"></i>
+                            <div>
+                                <strong>Date & Time</strong>
+                                <p id="modalDateTime">Wednesday, December 31 at 10:29PM</p>
+                            </div>
+                        </div>
+                        <div class="info-group">
+                            <i class="fa-solid fa-shirt icon-circle"></i>
+                            <div>
+                                <strong>Attire Description</strong>
+                                <p id="modalAttire">Wearing a white shirt</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-row">
+                        <i class="fa-solid fa-pen icon-circle"></i>
+                        <div>
+                            <strong>Additional Notes</strong>
+                            <p id="modalNotes">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeModal('detailsModal')">Close</button>
+                    <button id="modalAcceptBtn" class="btn-complete" onclick="acceptRequestFromModal()"><i class="fa-solid fa-check"></i> Accept</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="cancelModal" class="modal-overlay">
+            <div class="modal-content small-modal">
+                <button class="close-modal" onclick="closeModal('cancelModal')">&times;</button>
+                <h3 class="modal-title">Cancel Your Walk Request</h3>
+                <p class="modal-subtitle">Are you sure you want to cancel? Please provide a reason.</p>
+
+                <div class="reason-list">
+                    <label class="radio-item"><input type="radio" name="reason" checked> Change of plans</label>
+                    <label class="radio-item"><input type="radio" name="reason"> No longer needed</label>
+                    <label class="radio-item"><input type="radio" name="reason"> Found alternative companion</label>
+                    <label class="radio-item"><input type="radio" name="reason"> Safety concern</label>
+                    <label class="radio-item"><input type="radio" name="reason"> Others</label>
+                </div>
+
+                <div class="heads-up">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <div>
+                        <strong>Heads Up!</strong>
+                        <p>Cancelling will prevent you from creating or accepting new requests for 1 hour.</p>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeModal('cancelModal')">Nevermind</button>
+                    <button class="btn-cancel" onclick="confirmCancellation()">Confirm Cancellation</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const btn = document.getElementById("profileBtn");
+    const menu = document.getElementById("dropdownMenu");
+
+    btn.onclick = () => menu.classList.toggle("show");
+
+    document.addEventListener("click", e => {
+        if(!btn.contains(e.target) && !menu.contains(e.target)){
+            menu.classList.remove("show");
+        }
+    });
+
+    let currentRequestId = null;
+
+    function openDetails(id, name, from, to, time, date, attire, notes, contact) {
+        currentRequestId = id;
+        const modal = document.getElementById('detailsModal');
+        
+        document.getElementById('modalRequesterName').textContent = name;
+        document.getElementById('modalFrom').textContent = from;
+        document.getElementById('modalTo').textContent = to;
+        document.getElementById('modalDateTime').textContent = date + ' at ' + time;
+        document.getElementById('modalAttire').textContent = attire || 'No description provided';
+        document.getElementById('modalNotes').textContent = notes || 'No additional notes';
+        document.getElementById('modalContactNumber').textContent = contact || 'N/A';
+        document.getElementById('modalDate').textContent = 'Requested on ' + date;
+
+        modal.style.display = 'flex';
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+        currentRequestId = null;
+    }
+
+    async function acceptRequest(requestId) {
+        if (!confirm('Are you sure you want to accept this walk request?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('http://localhost:5000/api/walkrequests/accept', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    requestId: requestId,
+                    companionId: 'juan.dc', // TODO: Replace with actual current user ID
+                    companionName: 'Juan Dela Cruz' // TODO: Replace with actual current user name
+                })
+            });
+
+            if (response.ok) {
+                alert('✅ Walk request accepted successfully!');
+                window.location.href = '/MyRequestsAccepted';
+            } else {
+                const error = await response.json();
+                alert('❌ Failed to accept request: ' + (error.message || 'Unknown error'));
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('❌ Error connecting to server. Please try again.');
+        }
+    }
+
+    async function acceptRequestFromModal() {
+        if (currentRequestId) {
+            await acceptRequest(currentRequestId);
+            closeModal('detailsModal');
+        }
+    }
+
+    function confirmCancellation() {
+        alert("Request Cancelled. Note: You are now restricted for 1 hour.");
+        closeModal('cancelModal');
+        location.reload();
+    }
+</script>

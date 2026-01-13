@@ -1,0 +1,218 @@
+@page
+@model IskoWalk.Pages.CreateModel
+<link rel="stylesheet" href="~/css/create.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+<div class="dashboard">
+
+    @* SIDEBAR *@
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="~/images/IskoWalk.png" />
+            <span>ISKOWALK</span>
+        </div>
+
+        <nav class="menu">
+            <a asp-page="/Dashboard">
+                <i class="fa-solid fa-house"></i>Dashboard
+            </a>
+
+            <a asp-page="/MyRequestsActive">
+                <i class="fa-solid fa-file-lines"></i>My Requests
+            </a>
+
+            <a asp-page="/Profile">
+                <i class="fa-solid fa-user"></i>Profile
+            </a>
+        </nav>
+
+        <div class="user-box" id="profileBtn">
+            <img src="~/images/IskoWalk.png" />
+            <div class="user-info">
+                <strong id="userDisplayName">Loading...</strong>
+                <span>Student</span>
+            </div>
+            <i class="fa-solid fa-chevron-down"></i>
+        </div>
+
+        <div class="dropdown" id="dropdownMenu">
+            <div class="dropdown-user">
+                <strong id="dropdownUserName">Loading...</strong>
+                <small id="dropdownUserEmail">Loading...</small>
+            </div>
+            <hr />
+            <a id="logoutBtn" style="cursor: pointer;"><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="content">
+
+        <div class="topbar">
+            <div class="directory">Dashboard › <b>Create</b></div>
+            <a href="/Create" class="btn-main"><i class="fa-solid fa-plus"></i> New Request</a>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- CREATE CARD -->
+        <div class="create-container">
+
+            <h2>Create a New Walk Request</h2>
+            <p class="subtitle">Fill out the details below to find a walking companion.</p>
+
+            <form class="create-form" id="createForm">
+
+                <div class="create-row">
+                    <div class="form-group">
+                        <label for="fromLocation">From (PUP Location)</label>
+                        <select id="fromLocation" class="form-control" required>
+                            <option value="" disabled selected>Select a starting point</option>
+                            <option>Charlie del Rosario</option>
+                            <option>Dome</option>
+                            <option>East Wing</option>
+                            <option>GrandStand</option>
+                            <option>Gymnasium</option>
+                            <option>Interfaith Chapel</option>
+                            <option>Lagoon</option>
+                            <option>Main Building</option>
+                            <option>Main Gate</option>
+                            <option>Ninoy Aquino Library</option>
+                            <option>North Wing</option>
+                            <option>Obelisk</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Specify Origin (Optional)</label>
+                        <input id="originDetail" placeholder="e.g., S505" />
+                        <small>Room #, floor, or specific landmark.</small>
+                    </div>
+                </div>
+
+                <label>To (Destination)</label>
+                <input id="toLocation" placeholder="e.g., Pureza LRT Station, Teresa St." required />
+
+                <div class="create-row">
+                    <div>
+                        <label>Date of Walk</label>
+                        <input id="walkDate" type="date" required />
+                    </div>
+
+                    <div>
+                        <label>Time of Walk</label>
+                        <input id="walkTime" type="time" required />
+                    </div>
+                </div>
+
+                <label>Additional Notes (Optional)</label>
+                <textarea id="notes" placeholder="e.g., Please meet me at the lobby, I'm wearing a red shirt"></textarea>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <span id="btnText">Submit Request</span>
+                    <span id="btnLoading" style="display: none;">Creating...</span>
+                </button>
+
+            </form>
+
+        </div>
+
+    </main>
+</div>
+
+<script src="~/js/api.js"></script>
+<script>
+    // Check auth
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+        window.location.href = '/';
+    }
+
+    // Load user info
+    function loadUserInfo() {
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        if (user.email) {
+            const username = user.email.split('@@')[0];
+            document.getElementById('userDisplayName').textContent = username;
+            document.getElementById('dropdownUserName').textContent = username;
+            document.getElementById('dropdownUserEmail').textContent = user.email;
+        }
+    }
+
+    // Handle form submission
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const btnLoading = document.getElementById('btnLoading');
+
+        // Get form values
+        const fromLocation = document.getElementById('fromLocation').value;
+        const originDetail = document.getElementById('originDetail').value;
+        const toLocation = document.getElementById('toLocation').value;
+        const walkDate = document.getElementById('walkDate').value;
+        const walkTime = document.getElementById('walkTime').value;
+        const notes = document.getElementById('notes').value;
+
+        // Combine pickup location
+        const pickupLocation = originDetail 
+            ? `${fromLocation} (${originDetail})` 
+            : fromLocation;
+
+        // Combine date and time
+        const pickupDateTime = `${walkDate}T${walkTime}:00`;
+
+        // Disable button
+        submitBtn.disabled = true;
+        btnText.style.display = 'none';
+        btnLoading.style.display = 'inline';
+
+        try {
+            const requestData = {
+                pickupLocation: pickupLocation,
+                dropoffLocation: toLocation,
+                pickupTime: pickupDateTime,
+                notes: notes || null
+            };
+
+            const response = await api.createWalkRequest(requestData);
+            
+            alert('✅ Walk request created successfully!');
+            window.location.href = '/dashboard';
+
+        } catch (error) {
+            console.error('Error creating request:', error);
+            alert('❌ Error creating request. Please try again.');
+            
+            // Re-enable button
+            submitBtn.disabled = false;
+            btnText.style.display = 'inline';
+            btnLoading.style.display = 'none';
+        }
+    });
+
+    // Sidebar dropdown
+    const btn = document.getElementById("profileBtn");
+    const menu = document.getElementById("dropdownMenu");
+    btn.onclick = () => menu.classList.toggle("show");
+    document.addEventListener("click", e => {
+        if(!btn.contains(e.target) && !menu.contains(e.target)){
+            menu.classList.remove("show");
+        }
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('user');
+        window.location.href = '/';
+    });
+
+    // Set minimum date to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('walkDate').setAttribute('min', today);
+
+    // Initialize
+    loadUserInfo();
+</script>

@@ -1,0 +1,198 @@
+@page
+@model IskoWalk.Pages.DashboardModel
+<link rel="stylesheet" href="~/css/dashboard.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+<div class="dashboard">
+
+    @* SIDEBAR *@
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="~/images/IskoWalk.png" />
+            <span>ISKOWALK</span>
+        </div>
+
+        <nav class="menu">
+            <a asp-page="/Dashboard" class="active">
+                <i class="fa-solid fa-house"></i>Dashboard
+            </a>
+
+            <a asp-page="/MyRequestsActive">
+                <i class="fa-solid fa-file-lines"></i>My Requests
+            </a>
+
+            <a asp-page="/Profile">
+                <i class="fa-solid fa-user"></i>Profile
+            </a>
+        </nav>
+
+        <div class="user-box" id="profileBtn">
+            <img src="~/images/IskoWalk.png" />
+            <div class="user-info">
+                <strong id="userDisplayName">Loading...</strong>
+                <span>Student</span>
+            </div>
+            <i class="fa-solid fa-chevron-down"></i>
+        </div>
+
+        <div class="dropdown" id="dropdownMenu">
+            <div class="dropdown-user">
+                <strong id="dropdownUserName">Loading...</strong>
+                <small id="dropdownUserEmail">Loading...</small>
+            </div>
+            <hr />
+            <a id="logoutBtn" style="cursor: pointer;"><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+        </div>
+    </aside>
+
+    <main class="content">
+
+        <div class="topbar">
+            <div class="directory"><b>Dashboard</b></div>
+            <a asp-page="/Create" class="btn-main"><i class="fa-solid fa-plus"></i> New Request</a>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2>Welcome, Iskolar!</h2>
+        <p class="subtitle">Find a walking companion and help keep the community safe.</p>
+
+        <section class="requests">
+
+            <div class="requests-header">
+                <h4>Available Walk Requests</h4>
+                <button class="refresh" id="refreshBtn"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+
+            <div id="loadingState" class="empty-state">
+                <p class="title">Loading requests...</p>
+            </div>
+
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <p class="title">No available requests right now.</p>
+                <p class="subtitle">Why not be the first to create one? Your request will appear here for others to accept.</p>
+                <a asp-page="/Create" class="btn-main">Create a Request</a>
+            </div>
+
+            <div id="errorState" class="empty-state" style="display: none;">
+                <p class="title">❌ Error loading requests</p>
+                <button class="btn-main" onclick="loadRequests()">Try Again</button>
+            </div>
+
+            <div class="cards" id="requestsList"></div>
+        </section>
+    </main>
+</div>
+
+<script src="~/js/api.js"></script>
+<script>
+    // Check auth
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+        window.location.href = '/';
+    }
+
+    // Load user info
+    function loadUserInfo() {
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        if (user.email) {
+            const username = user.email.split('@@')[0];
+            document.getElementById('userDisplayName').textContent = username;
+            document.getElementById('dropdownUserName').textContent = username;
+            document.getElementById('dropdownUserEmail').textContent = user.email;
+        }
+    }
+
+    // Load requests from API
+    async function loadRequests() {
+        const loadingState = document.getElementById('loadingState');
+        const emptyState = document.getElementById('emptyState');
+        const errorState = document.getElementById('errorState');
+        const requestsList = document.getElementById('requestsList');
+
+        loadingState.style.display = 'block';
+        emptyState.style.display = 'none';
+        errorState.style.display = 'none';
+        requestsList.innerHTML = '';
+
+        try {
+            const requests = await api.getWalkRequests();
+            loadingState.style.display = 'none';
+
+            if (!requests || requests.length === 0) {
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            requests.forEach(req => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                const pickupTime = new Date(req.pickup_time);
+                const timeStr = pickupTime.toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                });
+
+                card.innerHTML = `
+                    <div class="card-head">
+                        <div class="avatar"></div>
+                        <div>
+                            <strong>Request #${req.id.substring(0, 8)}</strong>
+                            <span>${req.status}</span>
+                        </div>
+                    </div>
+
+                    <div class="card-info">
+                        <p><i class="fa-solid fa-location-dot"></i> From <span>${req.pickup_location}</span></p>
+                        <p><i class="fa-solid fa-flag"></i> To <span>${req.dropoff_location}</span></p>
+                        <p><i class="fa-solid fa-clock"></i> Time <span>${timeStr}</span></p>
+                    </div>
+
+                    <div class="card-actions">
+                        <button class="view" onclick='viewDetails(${JSON.stringify(req)})'>View Details</button>
+                        ${req.status === 'pending' ? '<button class="accept"><i class="fa-solid fa-check"></i> Accept</button>' : ''}
+                    </div>
+                `;
+                
+                requestsList.appendChild(card);
+            });
+
+        } catch (error) {
+            console.error('Error loading requests:', error);
+            loadingState.style.display = 'none';
+            errorState.style.display = 'block';
+        }
+    }
+
+    function viewDetails(request) {
+        alert(`Request Details:\n\nFrom: ${request.pickup_location}\nTo: ${request.dropoff_location}\nTime: ${new Date(request.pickup_time).toLocaleString()}\n\nNotes: ${request.notes || 'None'}`);
+    }
+
+    // Sidebar dropdown
+    const btn = document.getElementById("profileBtn");
+    const menu = document.getElementById("dropdownMenu");
+    btn.onclick = () => menu.classList.toggle("show");
+    document.addEventListener("click", e => {
+        if(!btn.contains(e.target) && !menu.contains(e.target)){
+            menu.classList.remove("show");
+        }
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('user');
+        window.location.href = '/';
+    });
+
+    // Refresh
+    document.getElementById('refreshBtn').addEventListener('click', loadRequests);
+
+    // Initialize
+    loadUserInfo();
+    loadRequests();
+</script>

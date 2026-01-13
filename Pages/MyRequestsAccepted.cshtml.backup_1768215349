@@ -1,0 +1,280 @@
+@page
+@model IskoWalk.Pages.MyRequestsAcceptedModel
+<link rel="stylesheet" href="~/css/myrequests.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+<div class="dashboard">
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="~/images/IskoWalk.png" />
+            <span>ISKOWALK</span>
+        </div>
+
+        <nav class="menu">
+            <a asp-page="/Dashboard" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/dashboard" ? "active" : "")">
+                <i class="fa-solid fa-house"></i>Dashboard
+            </a>
+            <a asp-page="/MyRequestsAccepted" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/myrequestsaccepted" ? "active" : "")">
+                <i class="fa-solid fa-file-lines"></i>My Requests
+            </a>
+            <a asp-page="/Profile" class="@(PageContext.ActionDescriptor.ViewEnginePath == "/profile" ? "active" : "")">
+                <i class="fa-solid fa-user"></i>Profile
+            </a>
+        </nav>
+
+        <div class="user-box" id="profileBtn">
+            <img src="~/images/IskoWalk.png" />
+            <div class="user-info">
+                <strong id="sidebarUsername">Loading...</strong>
+                <span>Student</span>
+            </div>
+            <i class="fa-solid fa-chevron-down"></i>
+        </div>
+
+        <div class="dropdown" id="dropdownMenu">
+            <div class="dropdown-user">
+                <strong id="dropdownUsername">Loading...</strong>
+                <small id="dropdownEmail">Loading...</small>
+            </div>
+            <hr />
+            <a><i class="fa-solid fa-gear"></i> Setting</a>
+            <a id="logoutBtn" onclick="handleLogout()" style="cursor: pointer;"><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+        </div>
+    </aside>
+
+    <main class="content">
+        <div class="topbar">
+            <div class="directory">Dashboard › My Requests › <b>Accepted Request</b></div>
+            <a asp-page="/Create" class="btn-main"><i class="fa-solid fa-plus"></i> New Request</a>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2>My Activity</h2>
+        <p class="subtitle">Track the requests you've created, the walks you've accepted, and view your activity history.</p>
+
+        <div class="tabs">
+            <a asp-page="/MyRequestsActive" class="tab">Active Request</a>
+            <button class="tab active">Accepted Request</button>
+            <a asp-page="/MyRequestsHistory" class="tab">History</a>
+        </div>
+
+        <div id="loadingState" style="text-align: center; padding: 40px;">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size: 2rem;"></i>
+            <p>Loading accepted requests...</p>
+        </div>
+
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <p class="title">You have no accepted walks.</p>
+            <p class="subtitle">Accept a request from the dashboard to help a fellow Isko.</p>
+            <a asp-page="/Dashboard" class="btn-main">View Available Requests</a>
+        </div>
+
+        <div id="requestsContainer" class="request-grid" style="display: none;"></div>
+
+        <div id="detailsModal" class="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2>Walk Request Details</h2>
+                        <p id="modalCreatedDate">Requested on...</p>
+                    </div>
+                </div>
+
+                <div class="modal-body">
+                    <div class="modal-row user-row">
+                        <div class="user-info-block">
+                            <i class="fa-solid fa-user-tag icon-circle"></i>
+                            <div class="avatar-circle"></div>
+                            <div>
+                                <strong id="modalRequesterName">Loading...</strong>
+                                <span>Requester</span>
+                                <small id="modalContactNumber"></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-row">
+                        <i class="fa-solid fa-location-dot icon-circle"></i>
+                        <div>
+                            <strong>Route</strong>
+                            <p id="modalFromLocation">From: <b>Loading...</b></p>
+                            <p id="modalToLocation">To: <b>Loading...</b></p>
+                        </div>
+                    </div>
+
+                    <div class="modal-row grid-2">
+                        <div class="info-group">
+                            <i class="fa-regular fa-clock icon-circle"></i>
+                            <div>
+                                <strong>Date & Time</strong>
+                                <p id="modalDateTime">Loading...</p>
+                            </div>
+                        </div>
+                        <div class="info-group">
+                            <i class="fa-solid fa-shirt icon-circle"></i>
+                            <div>
+                                <strong>Attire Description</strong>
+                                <p id="modalAttire">Loading...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-row">
+                        <i class="fa-solid fa-pen icon-circle"></i>
+                        <div>
+                            <strong>Additional Notes</strong>
+                            <p id="modalNotes">Loading...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn-secondary" onclick="closeModal('detailsModal')">Close</button>
+                    <button id="markCompleteBtn" class="btn-complete"><i class="fa-solid fa-check"></i>Mark as Completed</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:5012/api';
+    let currentRequestId = null;
+
+    const btn = document.getElementById("profileBtn");
+    const menu = document.getElementById("dropdownMenu");
+    btn.onclick = () => menu.classList.toggle("show");
+    document.addEventListener("click", e => {
+        if(!btn.contains(e.target) && !menu.contains(e.target)){
+            menu.classList.remove("show");
+        }
+    });
+
+    async function loadUserInfo() {
+        const username = sessionStorage.getItem('username');
+        const email = sessionStorage.getItem('email');
+        
+        if (username) {
+            document.getElementById('sidebarUsername').textContent = username;
+            document.getElementById('dropdownUsername').textContent = username;
+        }
+        if (email) {
+            document.getElementById('dropdownEmail').textContent = email;
+        }
+    }
+
+    async function loadAcceptedRequests() {
+        try {
+            const username = sessionStorage.getItem('username');
+            if (!username) {
+                window.location.href = '/Index';
+                return;
+            }
+
+            console.log('Fetching accepted requests for:', username);
+            const response = await fetch(`${API_BASE}/WalkRequest/my-accepted?userId=${username}`);
+            
+            console.log('Response status:', response.status);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const requests = await response.json();
+            console.log('Accepted requests:', requests);
+
+            document.getElementById('loadingState').style.display = 'none';
+
+            if (!requests || requests.length === 0) {
+                document.getElementById('emptyState').style.display = 'block';
+                return;
+            }
+
+            const container = document.getElementById('requestsContainer');
+            container.style.display = 'grid';
+            container.innerHTML = requests.map(req => `
+                <div class="request-card">
+                    <div class="card-header">
+                        <div class="avatar"></div>
+                        <div>
+                            <strong>${req.requesterName}</strong>
+                            <div class="small">Requester</div>
+                        </div>
+                    </div>
+                    <div class="card-info">
+                        <p><i class="fa-solid fa-location-dot"></i> From <b>${req.fromLocation}</b></p>
+                        <p><i class="fa-solid fa-flag"></i> To <b>${req.toLocation}</b></p>
+                        <p><i class="fa-regular fa-clock"></i> ${formatDate(req.walkDate)} at ${req.walkTime}</p>
+                    </div>
+                    <div class="card-actions">
+                        <button class="view" onclick="openDetails(${req.id})">View Details</button>
+                    </div>
+                </div>
+            `).join('');
+        } catch (error) {
+            console.error('Error loading accepted requests:', error);
+            document.getElementById('loadingState').innerHTML = '<p style="color: red;">Error loading requests. Check console for details.</p>';
+        }
+    }
+
+    async function openDetails(requestId) {
+        try {
+            console.log('Opening details for request:', requestId);
+            currentRequestId = requestId;
+            const username = sessionStorage.getItem('username');
+            const response = await fetch(`${API_BASE}/WalkRequest/my-accepted?userId=${username}`);
+            const requests = await response.json();
+            const request = requests.find(r => r.id === requestId);
+
+            if (!request) {
+                console.error('Request not found:', requestId);
+                return;
+            }
+
+            console.log('Request details:', request);
+
+            document.getElementById('modalRequesterName').textContent = request.requesterName;
+            document.getElementById('modalContactNumber').innerHTML = request.contactNumber 
+                ? `<i class="fa-solid fa-phone"></i> ${request.contactNumber}` 
+                : '';
+            document.getElementById('modalFromLocation').innerHTML = `From: <b>${request.fromLocation}${request.specifyOrigin ? ' (' + request.specifyOrigin + ')' : ''}</b>`;
+            document.getElementById('modalToLocation').innerHTML = `To: <b>${request.toLocation}</b>`;
+            document.getElementById('modalDateTime').textContent = `${formatDate(request.walkDate)} at ${request.walkTime}`;
+            document.getElementById('modalAttire').textContent = request.attireDescription || 'No description provided';
+            document.getElementById('modalNotes').textContent = request.additionalNotes || 'No additional notes';
+            document.getElementById('modalCreatedDate').textContent = `Requested on ${formatDate(request.createdAt)}`;
+
+            document.getElementById('detailsModal').style.display = 'flex';
+        } catch (error) {
+            console.error('Error opening details:', error);
+            alert('Error loading request details. Please try again.');
+        }
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+    }
+
+    function formatDate(dateString) {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', { 
+            weekday: 'long', 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+        });
+    }
+
+    function handleLogout() {
+        sessionStorage.clear();
+        localStorage.clear();
+        window.location.href = '/Index';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        console.log('Page loaded, initializing...');
+        loadUserInfo();
+        loadAcceptedRequests();
+    });
+</script>

@@ -1,0 +1,401 @@
+@page
+@model IskoWalk.Pages.MyRequestsActiveModel
+<link rel="stylesheet" href="~/css/myrequests.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<div class="dashboard">
+    @* SIDEBAR *@
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="~/images/IskoWalk.png" />
+            <span>ISKOWALK</span>
+        </div>
+        <nav class="menu">
+            <a asp-page="/Dashboard">
+                <i class="fa-solid fa-house"></i>Dashboard
+            </a>
+            <a asp-page="/MyRequestsActive" class="active">
+                <i class="fa-solid fa-file-lines"></i>My Requests
+            </a>
+            <a asp-page="/Profile">
+                <i class="fa-solid fa-user"></i>Profile
+            </a>
+        </nav>
+        <div class="user-box" id="profileBtn">
+            <img src="~/images/IskoWalk.png" />
+            <div class="user-info">
+                <strong id="userDisplayName">Loading...</strong>
+                <span>Student</span>
+            </div>
+            <i class="fa-solid fa-chevron-down"></i>
+        </div>
+        <div class="dropdown" id="dropdownMenu">
+            <div class="dropdown-user">
+                <strong id="dropdownUserName">Loading...</strong>
+                <small id="dropdownUserEmail">Loading...</small>
+            </div>
+            <hr />
+            <a id="logoutBtn" style="cursor: pointer;"><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+        </div>
+    </aside>
+
+    <main class="content">
+        <div class="topbar">
+            <h1>My Requests</h1>
+            <button class="btn-primary" onclick="window.location.href='/Create'">
+                <i class="fa-solid fa-plus"></i> New Request
+            </button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active">Active</button>
+            <button class="tab" onclick="window.location.href='/MyRequestsAccepted'">Accepted</button>
+            <button class="tab" onclick="window.location.href='/MyRequestsHistory'">History</button>
+        </div>
+
+        <div id="emptyState" class="empty-state" style="display:none;">
+            <i class="fa-solid fa-inbox"></i>
+            <h3>No active requests</h3>
+            <p>You haven't created any walk requests yet.</p>
+            <button class="btn-primary" onclick="window.location.href='/Create'">Create Request</button>
+        </div>
+
+        <div id="requestGrid" class="request-grid"></div>
+    </main>
+</div>
+
+<!-- Details Modal -->
+<div id="detailsModal" class="modal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeModal('detailsModal')">×</button>
+        
+        <div class="modal-header">
+            <div>
+                <h2>Walk Request Details</h2>
+                <p id="modalCreatedDate">Requested on...</p>
+            </div>
+        </div>
+                    
+        <div class="modal-body">
+                
+            <div class="modal-section">   
+                <div class="section-icon">
+                    <i class="fa-solid fa-user-tag"></i>   
+                </div>
+                <div class="section-content">
+                    <strong>Requester</strong>
+                    <div class="user-info-inline">
+                        <div class="avatar-circle-small"></div>
+                        <div>
+                            <p id="modalRequesterName" style="margin:0; font-weight:500;"></p>
+                            <p id="modalRequesterContact" style="margin:0; font-size:0.9em; color:#666;">
+                                <i class="fa-solid fa-phone"></i> <span id="modalRequesterPhone"></span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+                
+            <div class="modal-section">
+                <div class="section-icon">
+                    <i class="fa-solid fa-location-dot"></i>
+                </div>
+                <div class="section-content">
+                    <strong>Route</strong>
+                    <p>From: <b id="modalFromLocation">...</b></p>
+                    <p>To: <b id="modalToLocation">...</b></p>
+                </div>
+            </div>
+            
+            <div class="modal-row-split"> 
+                <div class="modal-section half">   
+                    <div class="section-icon">
+                        <i class="fa-regular fa-clock"></i>
+                    </div>
+                    <div class="section-content">
+                        <strong>Date & Time</strong>
+                        <p id="modalDateTime">...</p>
+                    </div>
+                </div>
+                <div class="modal-section half">
+                    <div class="section-icon">
+                        <i class="fa-solid fa-shirt"></i>
+                    </div>
+                    <div class="section-content">
+                        <strong>Attire</strong>
+                        <p id="modalAttire">...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-section">
+                <div class="section-icon">
+                    <i class="fa-solid fa-note-sticky"></i>
+                </div>
+                <div class="section-content">
+                    <strong>Additional Notes</strong>
+                    <p id="modalNotes">...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn-danger-outline" onclick="openCancelModal()">
+                <i class="fa-solid fa-xmark"></i> Cancel Request
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Modal -->
+<div id="cancelModal" class="modal">
+    <div class="modal-content modal-sm">
+        <button class="modal-close" onclick="closeModal('cancelModal')">×</button>
+        <div class="modal-header">
+            <h2>Cancel Walk Request</h2>
+            <p style="color:#666; margin-top:0.5rem;">Please select a reason for cancellation:</p>
+        </div>
+        <div class="modal-body">
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="reason" value="found_companion" />
+                    <span>Found a companion already</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="reason" value="change_of_plans" />
+                    <span>Change of plans</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="reason" value="no_longer_needed" />
+                    <span>No longer needed</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="reason" value="others" />
+                    <span>Others (please specify)</span>
+                </label>
+            </div>
+            <div id="othersTextArea" style="display:none; margin-top:1rem;">
+                <textarea id="cancelReasonText" placeholder="Please specify your reason..." rows="3" style="width:100%; padding:0.75rem; border:1px solid #ddd; border-radius:8px;"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeModal('cancelModal')">Go Back</button>
+            <button class="btn-danger" onclick="confirmCancellation()">Confirm Cancellation</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentUser = null;
+    let allRequests = [];
+    let currentRequestId = null;
+    let token = localStorage.getItem('authToken');
+
+    async function loadUserInfo() {
+        try {
+            if (!token) {
+                window.location.href = '/';
+                return;
+            }
+
+            const response = await fetch('http://localhost:5012/api/Auth/me', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (response.ok) {
+                currentUser = await response.json();
+                document.getElementById('userDisplayName').textContent = currentUser.fullName || 'User';
+                document.getElementById('dropdownUserName').textContent = currentUser.fullName || 'User';
+                document.getElementById('dropdownUserEmail').textContent = currentUser.email || '';
+            } else {
+                localStorage.removeItem('authToken');
+                window.location.href = '/';
+            }
+        } catch (error) {
+            console.error('Error loading user info:', error);
+        }
+    }
+
+    async function loadActiveRequests() {
+        try {
+            // const token = localStorage.getItem('authToken');
+            // if (!token) {
+                // window.location.href = '/';
+                // return;
+            }
+
+            const response = await fetch('http://localhost:5012/api/WalkRequest/my-active', {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch requests');
+            }
+
+            const requests = await response.json();
+            allRequests = requests;
+            
+            const grid = document.getElementById('requestGrid');
+            const emptyState = document.getElementById('emptyState');
+
+            if (requests.length === 0) {
+                emptyState.style.display = 'block';
+                grid.style.display = 'none';
+                return;
+            }
+
+            grid.style.display = 'grid';
+            emptyState.style.display = 'none';
+
+            grid.innerHTML = requests.map(req => {
+                const walkDate = new Date(req.dateOfWalk + ' ' + req.timeOfWalk);
+                const formattedDate = walkDate.toLocaleString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                });
+                
+                return `
+                <div class="request-card">
+                    <div class="card-header">
+                        <div class="avatar"></div>
+                        <div>
+                            <strong>${req.requesterName || 'You'}</strong>
+                            <div class="small">Requester</div>
+                        </div>
+                    </div>
+
+                    <div class="card-info">
+                        <p><i class="fa-solid fa-location-dot"></i> From <b>${req.fromLocation || 'N/A'}</b></p>
+                        <p><i class="fa-solid fa-flag"></i> To <b>${req.toDestination || 'N/A'}</b></p>
+                        <p><i class="fa-regular fa-clock"></i> ${formattedDate}</p>
+                    </div>
+
+                    <div class="card-actions">
+                        <button class="view" onclick="viewDetails(${req.id})">View Details</button>
+                        <span class="status pending">Awaiting Companion</span>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        } catch (error) {
+            console.error('Error loading requests:', error);
+            alert('Failed to load requests. Please try again.');
+        }
+    }
+
+    function viewDetails(requestId) {
+        currentRequestId = requestId;
+        const request = allRequests.find(r => r.id === requestId);
+        if (!request) return;
+
+        document.getElementById('modalRequesterName').textContent = request.requesterName || 'Unknown';
+        document.getElementById('modalRequesterPhone').textContent = request.requesterEmail || 'N/A';
+        document.getElementById('modalFromLocation').textContent = request.fromLocation || 'N/A';
+        document.getElementById('modalToLocation').textContent = request.toDestination || 'N/A';
+        
+        const walkDate = new Date(request.dateOfWalk + ' ' + request.timeOfWalk);
+        document.getElementById('modalDateTime').textContent = walkDate.toLocaleString('en-US', {
+            month: 'long', 
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        });
+        document.getElementById('modalCreatedDate').textContent = 'Requested on ' + new Date(request.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        document.getElementById('modalAttire').textContent = request.attireDescription || 'Not specified';
+        document.getElementById('modalNotes').textContent = request.additionalNotes || 'None';
+        document.getElementById('detailsModal').style.display = 'flex';
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = 'none';
+    }
+
+    function openCancelModal() {
+        document.getElementById('detailsModal').style.display = 'none';
+        document.getElementById('cancelModal').style.display = 'flex';
+    }
+
+    function toggleOthersText() {
+        const othersRadio = document.querySelector('input[name="reason"][value="others"]');
+        const othersTextArea = document.getElementById('othersTextArea');
+        
+        if (othersRadio && othersRadio.checked) {
+            othersTextArea.style.display = 'block';
+        } else {
+            othersTextArea.style.display = 'none';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const radioButtons = document.querySelectorAll('input[name="reason"]');
+        radioButtons.forEach(radio => {
+            radio.addEventListener('change', toggleOthersText);
+        });
+    });
+
+    async function confirmCancellation() {
+        if (!currentRequestId) {
+            alert('No request selected');
+            return;
+        }
+
+        try {
+            const selectedReason = document.querySelector('input[name="reason"]:checked');
+            let reason = selectedReason ? selectedReason.value : 'no_reason';
+            
+            if (reason === 'others') {
+                const othersText = document.getElementById('cancelReasonText').value.trim();
+                if (!othersText) {
+                    alert('Please specify your reason for cancellation');
+                    return;
+                }
+                reason = othersText;
+            }
+
+            const response = await fetch(`http://localhost:5012/api/WalkRequest/${currentRequestId}/cancel`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ reason: reason })
+            });
+
+            if (response.ok) {
+                alert('Request cancelled successfully. Note: You are now restricted for 1 hour.');
+                closeModal('cancelModal');
+                loadActiveRequests();
+            } else {
+                const error = await response.text();
+                alert('Failed to cancel request: ' + error);
+            }
+        } catch (error) {
+            console.error('Error cancelling request:', error);
+            alert('Failed to cancel request. Please try again.');
+        }
+    }
+
+    const btn = document.getElementById("profileBtn");
+    const menu = document.getElementById("dropdownMenu");
+    btn.onclick = () => menu.classList.toggle("show");
+    document.addEventListener("click", e => {
+        if(!btn.contains(e.target) && !menu.contains(e.target)){
+            menu.classList.remove("show");
+        }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('user');
+        window.location.href = '/';
+    });
+
+    loadUserInfo();
+    loadActiveRequests();
+</script>

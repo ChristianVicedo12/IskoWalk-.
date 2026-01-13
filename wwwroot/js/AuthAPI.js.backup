@@ -1,0 +1,110 @@
+// AuthAPI.js - API Handler for IskoWalk
+const AuthAPI = {
+    baseUrl: 'http://localhost:5012/api',
+    
+    // Signup function
+    signup: async function(userData) {
+        try {
+            console.log('Sending signup request to:', `${this.baseUrl}/Auth/signup`);
+            
+            const response = await fetch(`${this.baseUrl}/Auth/signup`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    fullName: userData.fullName,
+                    email: userData.email,
+                    contactNumber: userData.contactNumber,
+                    password: userData.password
+                })
+            });
+
+            const data = await response.json();
+            console.log('Signup response:', data);
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Signup failed');
+            }
+
+            return {
+                success: true,
+                data: data
+            };
+        } catch (error) {
+            console.error('Signup error:', error);
+            return {
+                success: false,
+                message: error.message || 'Network error. Please check if backend is running.'
+            };
+        }
+    },
+
+    // Login function
+    login: async function(email, password) {
+        try {
+            console.log('Sending login request to:', `${this.baseUrl}/Auth/signin`);
+            
+            const response = await fetch(`${this.baseUrl}/Auth/signin`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: email,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+            console.log('Login response:', data);
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Login failed');
+            }
+
+            // Save token to sessionStorage
+            if (data.token) {
+                sessionStorage.setItem('token', data.token);
+                sessionStorage.setItem('userId', data.user.id);
+                sessionStorage.setItem('username', data.user.fullName);
+                sessionStorage.setItem('email', data.user.email);
+            }
+
+            return {
+                success: true,
+                data: data
+            };
+        } catch (error) {
+            console.error('Login error:', error);
+            return {
+                success: false,
+                message: error.message || 'Network error. Please check if backend is running.'
+            };
+        }
+    },
+
+    // Logout function
+    logout: function() {
+        sessionStorage.clear();
+        localStorage.clear();
+        window.location.href = '/';
+    },
+
+    // Check if user is logged in
+    isLoggedIn: function() {
+        return sessionStorage.getItem('token') !== null;
+    },
+
+    // Get current user info
+    getCurrentUser: function() {
+        return {
+            token: sessionStorage.getItem('token'),
+            userId: sessionStorage.getItem('userId'),
+            userName: sessionStorage.getItem('username')
+        };
+    }
+};
+
+// Export for use in other files
+window.AuthAPI = AuthAPI;
